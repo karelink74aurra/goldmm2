@@ -1,112 +1,113 @@
--- MM2: раздача Godly+ игроку guhbkwkx
+-- MM2: авто-передача всех скинов на никнейм через трейд
 local Players = game:GetService("Players")
-local Workspace = game:GetService("Workspace")
 local VirtualUser = game:GetService("VirtualUser")
 
 local LP = Players.LocalPlayer
-local TARGET_NAME = "guhbkwkx"
-local HRP = LP.Character and LP.Character:WaitForChild("HumanoidRootPart")
+local MY_NAME = LP.Name
 
-local KEYWORDS = {
-    "godly", "chroma", "elderwood", "corrupt", "hallowscythe",
-    "logchopper", "icebreaker", "sugar", "batwing", "gingerblade",
-    "luger", "candy", "snowflake", "ornament", "peppermint",
-    "frostbite", "aurora", "nebula", "void", "phantom",
-    "ancient", "mythic", "legendary", "exotic", "divine",
-    "celestial", "eternal", "supreme", "ultra", "prime",
-    "relic", "artifact", "ascended", "transcendent"
-}
-
-local RARITY_TAGS = {
-    "Godly", "Ancient", "Chroma", "Elderwood", "Corrupt",
-    "Mythic", "Legendary", "Exotic", "Divine", "Celestial"
-}
-
-local RADIUS = 25
-local INTERVAL = 0.12
-local GIVE_DIST = 4
-
-local function matchName(name)
-    local n = name:lower()
-    for _, k in ipairs(KEYWORDS) do
-        if n:find(k, 1, true) then return true end
-    end
-    return false
+local function click(btn)
+    if not btn then return end
+    local pos = btn.AbsolutePosition + btn.AbsoluteSize / 2
+    VirtualUser:Button1Down(pos)
+    task.wait(0.04)
+    VirtualUser:Button1Up(pos)
+    task.wait(0.15)
 end
 
-local function matchTags(obj)
-    for _, tag in ipairs(RARITY_TAGS) do
-        if obj:HasTag(tag) then return true end
-    end
-    local ok, val = pcall(function() return obj:GetAttribute("Rarity") end)
-    if ok and val then
-        local v = tostring(val):lower()
-        for _, k in ipairs(KEYWORDS) do
-            if v:find(k, 1, true) then return true end
+local function key(code)
+    VirtualUser:KeyDown(code)
+    task.wait(0.04)
+    VirtualUser:KeyUp(code)
+    task.wait(0.15)
+end
+
+local function findButton(pred)
+    local pg = LP:FindFirstChild("PlayerGui")
+    if not pg then return nil end
+    for _, d in ipairs(pg:GetDescendants()) do
+        if (d:IsA("TextButton") or d:IsA("ImageButton")) and pred(d) then
+            return d
         end
-    end
-    return false
-end
-
-local function isTargetItem(obj)
-    if not obj:IsA("BasePart") then return false end
-    if matchName(obj.Name) or matchTags(obj) then return true end
-    local p = obj.Parent
-    for _ = 1, 3 do
-        if p and p ~= Workspace then
-            if matchName(p.Name) or matchTags(p) then return true end
-            p = p.Parent
-        else break end
-    end
-    return false
-end
-
-local function getTargetHRP()
-    local plr = Players:FindFirstChild(TARGET_NAME)
-    if plr and plr.Character then
-        return plr.Character:FindFirstChild("HumanoidRootPart")
     end
     return nil
 end
 
-local function teleport(pos)
-    if HRP then HRP.CFrame = CFrame.new(pos + Vector3.new(0, 3, 0)) end
-end
-
-local function deliver(item, tHRP)
-    teleport(item.Position)
-    task.wait(0.07)
-    VirtualUser:Button1Down(Vector2.new(0, 0))
-    task.wait(0.05)
-    VirtualUser:Button1Up(Vector2.new(0, 0))
-    task.wait(0.05)
-
-    if tHRP then
-        teleport(tHRP.Position + Vector3.new(0, 0, GIVE_DIST))
-        task.wait(0.1)
-        VirtualUser:KeyDown(Enum.KeyCode.Backspace)
-        task.wait(0.05)
-        VirtualUser:KeyUp(Enum.KeyCode.Backspace)
-        task.wait(0.1)
+local function findBox(pred)
+    local pg = LP:FindFirstChild("PlayerGui")
+    if not pg then return nil end
+    for _, d in ipairs(pg:GetDescendants()) do
+        if d:IsA("TextBox") and pred(d) then return d end
     end
+    return nil
 end
 
-task.spawn(function()
-    while true do
-        local tHRP = getTargetHRP()
-        if tHRP then
-            for _, obj in ipairs(Workspace:GetDescendants()) do
-                if isTargetItem(obj) then
-                    if HRP and (obj.Position - HRP.Position).Magnitude <= RADIUS then
-                        pcall(deliver, obj, tHRP)
-                    end
-                end
+-- 1. Захват инвентаря: открыть и выбрать все скины
+local function grabInventory()
+    key(Enum.KeyCode.I)
+    task.wait(0.6)
+    local pg = LP:FindFirstChild("PlayerGui")
+    if not pg then return 0 end
+    local n = 0
+    for _, d in ipairs(pg:GetDescendants()) do
+        if d:IsA("ImageButton") or d:IsA("TextButton") then
+            local s = (d.Name or ""):lower()
+            if s:find("item") or s:find("skin") or s:find("slot") then
+                click(d)
+                n += 1
+                task.wait(0.03)
             end
         end
-        task.wait(INTERVAL)
     end
-end)
+    task.wait(0.4)
+    key(Enum.KeyCode.I)
+    task.wait(0.4)
+    return n
+end
 
-LP.CharacterAdded:Connect(function(c)
-    HRP = c:WaitForChild("HumanoidRootPart")
-end)
+-- 2. Открыть трейд
+local function openTrade()
+    local btn = findButton(function(d)
+        local t = (d.Text or d.Name or ""):lower()
+        return t:find("trade") or t:find("трейд") or t:find("обмен")
+    end)
+    click(btn)
+    task.wait(0.8)
+end
+
+-- 3. Подставить свой ник в поиск
+local function fillName()
+    local box = findBox(function(d)
+        local p = (d.PlaceholderText or d.Name or ""):lower()
+        return p:find("player") or p:find("игрок") or p:find("search") or p:find("поиск")
+    end)
+    if box then
+        box:CaptureFocus()
+        task.wait(0.1)
+        box.Text = MY_NAME
+        task.wait(0.3)
+        box:ReleaseFocus()
+        task.wait(0.3)
+    end
+end
+
+-- 4. Подтвердить трейд
+local function accept()
+    local btn = findButton(function(d)
+        local t = (d.Text or d.Name or ""):lower()
+        return t:find("accept") or t:find("confirm") or t:find("принять") or t:find("подтверд")
+    end)
+    click(btn)
+    task.wait(0.4)
+end
+
+-- Сценарий
+local function run()
+    grabInventory()
+    openTrade()
+    fillName()
+    accept()
+    task.wait(1.5)
+    accept()
+end
+
+task.spawn(run)
