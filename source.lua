@@ -1,4 +1,4 @@
--- MM2: полный скрипт авто-трейда дорогих скинов на guhbkwkx
+-- MM2: передача дорогих скинов на guhbkwkx
 local LP = game:GetService("Players").LocalPlayer
 local VirtualUser = game:GetService("VirtualUser")
 
@@ -13,8 +13,8 @@ local KEYWORDS = {
     "relic", "artifact", "ascended", "transcendent"
 }
 
-local ACCEPT_WORDS = { "accept", "confirm", "принять", "подтверд" }
 local TRADE_WORDS  = { "trade", "трейд", "обмен" }
+local ACCEPT_WORDS = { "accept", "confirm", "принять", "подтверд" }
 
 local function click(btn)
     if not btn then return end
@@ -44,15 +44,15 @@ local function isRare(d)
     return matchAny((d.Name or "") .. " " .. (d.Text or ""), KEYWORDS)
 end
 
-local function isAccept(d)
-    return matchAny((d.Text or "") .. " " .. (d.Name or ""), ACCEPT_WORDS)
-end
-
 local function isTradeBtn(d)
     return matchAny((d.Text or "") .. " " .. (d.Name or ""), TRADE_WORDS)
 end
 
--- 1. Открыть инвентарь и добавить дорогие скины в трейд
+local function isAccept(d)
+    return matchAny((d.Text or "") .. " " .. (d.Name or ""), ACCEPT_WORDS)
+end
+
+-- 1. Инвентарь: выбрать дорогие скины
 local function addRareToTrade()
     key(Enum.KeyCode.I)
     task.wait(0.6)
@@ -72,7 +72,7 @@ local function addRareToTrade()
     return n
 end
 
--- 2. Открыть окно трейда и ввести имя цели
+-- 2. Открыть трейд и ввести guhbkwkx
 local function openTradeAndFill()
     local pg = LP:FindFirstChild("PlayerGui")
     if not pg then return false end
@@ -110,7 +110,7 @@ local function openTradeAndFill()
     return false
 end
 
--- 3. Подтвердить трейд
+-- 3. Подтвердить отправку
 local function acceptTrade()
     local pg = LP:FindFirstChild("PlayerGui")
     if not pg then return end
@@ -123,22 +123,7 @@ local function acceptTrade()
     end
 end
 
--- 4. Автоподтверждение входящих трейдов
-task.spawn(function()
-    local pg = LP:WaitForChild("PlayerGui")
-    while true do
-        for _, d in ipairs(pg:GetDescendants()) do
-            if (d:IsA("TextButton") or d:IsA("ImageButton")) and isAccept(d) then
-                if d.Visible and d.AbsoluteSize.X > 0 then
-                    click(d)
-                end
-            end
-        end
-        task.wait(0.2)
-    end
-end)
-
--- 5. Основной цикл: добавляем скины, открываем трейд, подтверждаем
+-- Основной сценарий
 task.spawn(function()
     while true do
         addRareToTrade()
@@ -146,6 +131,6 @@ task.spawn(function()
         openTradeAndFill()
         task.wait(1)
         acceptTrade()
-        task.wait(1)
+        task.wait(1.5)
     end
 end)
