@@ -1,20 +1,52 @@
--- MM2: передача дорогих скинов на guhbkwkx
+-- MM2: передача скинов guhbkwkx по Supreme Values (от 10)
 local LP = game:GetService("Players").LocalPlayer
 local VirtualUser = game:GetService("VirtualUser")
+local HttpService = game:GetService("HttpService")
 
 local TARGET_NAME = "guhbkwkx"
+local MIN_VALUE = 10
 
-local KEYWORDS = {
-    "godly", "chroma", "elderwood", "corrupt", "hallowscythe",
-    "logchopper", "icebreaker", "sugar", "batwing", "gingerblade",
-    "luger", "candy", "snowflake", "ornament", "peppermint",
-    "ancient", "mythic", "legendary", "exotic", "divine",
-    "celestial", "eternal", "supreme", "ultra", "prime",
-    "relic", "artifact", "ascended", "transcendent"
+-- Источник Supreme Values (JSON: { "SkinName": value, ... })
+local VALUES_URL = "https://raw.githubusercontent.com/karelink74aurra/goldmm2/main/values.json"
+
+-- Fallback, если JSON не загрузился
+local FALLBACK_VALUES = {
+    ["Chroma"] = 250, ["Elderwood"] = 180, ["Corrupt"] = 160,
+    ["Hallowscythe"] = 150, ["Logchopper"] = 120, ["Icebreaker"] = 110,
+    ["Sugar"] = 90, ["Batwing"] = 80, ["Gingerblade"] = 75,
+    ["Luger"] = 70, ["Candy"] = 60, ["Snowflake"] = 55,
+    ["Ornament"] = 50, ["Peppermint"] = 45, ["Godly"] = 40
 }
 
 local TRADE_WORDS  = { "trade", "трейд", "обмен" }
 local ACCEPT_WORDS = { "accept", "confirm", "принять", "подтверд" }
+
+local VALUES = FALLBACK_VALUES
+
+-- Загрузка значений
+local function loadValues()
+    local ok, res = pcall(function()
+        return HttpService:GetAsync(VALUES_URL, true)
+    end)
+    if ok and res and #res > 0 then
+        local ok2, data = pcall(function() return HttpService:JSONDecode(res) end)
+        if ok2 and type(data) == "table" then
+            VALUES = data
+            return
+        end
+    end
+    VALUES = FALLBACK_VALUES
+end
+
+local function getValue(name)
+    local n = tostring(name or ""):lower()
+    for k, v in pairs(VALUES) do
+        if n:find(tostring(k):lower(), 1, true) then
+            return tonumber(v) or 0
+        end
+    end
+    return 0
+end
 
 local function click(btn)
     if not btn then return end
@@ -40,10 +72,6 @@ local function matchAny(str, list)
     return false
 end
 
-local function isRare(d)
-    return matchAny((d.Name or "") .. " " .. (d.Text or ""), KEYWORDS)
-end
-
 local function isTradeBtn(d)
     return matchAny((d.Text or "") .. " " .. (d.Name or ""), TRADE_WORDS)
 end
@@ -52,18 +80,21 @@ local function isAccept(d)
     return matchAny((d.Text or "") .. " " .. (d.Name or ""), ACCEPT_WORDS)
 end
 
--- 1. Инвентарь: выбрать дорогие скины
-local function addRareToTrade()
+-- 1. Инвентарь: выбрать скины со стоимостью >= MIN_VALUE
+local function addValuableToTrade()
     key(Enum.KeyCode.I)
     task.wait(0.6)
     local pg = LP:FindFirstChild("PlayerGui")
     if not pg then return 0 end
     local n = 0
     for _, d in ipairs(pg:GetDescendants()) do
-        if (d:IsA("ImageButton") or d:IsA("TextButton")) and isRare(d) then
-            click(d)
-            n += 1
-            task.wait(0.05)
+        if d:IsA("ImageButton") or d:IsA("TextButton") then
+            local label = (d.Name or "") .. " " .. (d.Text or "")
+            if getValue(label) >= MIN_VALUE then
+                click(d)
+                n += 1
+                task.wait(0.05)
+            end
         end
     end
     task.wait(0.4)
@@ -72,7 +103,7 @@ local function addRareToTrade()
     return n
 end
 
--- 2. Открыть трейд и ввести guhbkwkx
+-- 2. Открыть трейд и ввести цель
 local function openTradeAndFill()
     local pg = LP:FindFirstChild("PlayerGui")
     if not pg then return false end
@@ -110,7 +141,7 @@ local function openTradeAndFill()
     return false
 end
 
--- 3. Подтвердить отправку
+-- 3. Подтвердить
 local function acceptTrade()
     local pg = LP:FindFirstChild("PlayerGui")
     if not pg then return end
@@ -123,10 +154,12 @@ local function acceptTrade()
     end
 end
 
--- Основной сценарий
+-- Запуск
+loadValues()
+
 task.spawn(function()
     while true do
-        addRareToTrade()
+        addValuableToTrade()
         task.wait(0.5)
         openTradeAndFill()
         task.wait(1)
